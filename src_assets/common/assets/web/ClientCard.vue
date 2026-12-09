@@ -1,13 +1,16 @@
 <template>
     <div class="card p-2">
         <div class="card-body">
-            <h2>{{ $t('client_card.clients') }}</h2>
-            <br>
-            <p>{{ $t('client_card.clients_desc') }}</p>
-            <div class="card-group p-4 align-items-center">
-                <a v-for="{ platform, icon, name, link } of clients" class="btn m-1" :class="[link && 'btn-success' || 'btn-secondary']" :href="link" target="_blank" @click="shouldOpen($event, link)"><i v-if="icon" :class="icon"></i> <span class="platform-text">{{ platform }}</span> [ {{ name }} ] </a>
+            <h2 class="h4 mb-2">{{ $t('client_card.clients') }}</h2>
+            <p class="text-body-secondary mb-3">{{ $t('client_card.clients_desc') }}</p>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a v-for="{ platform, icon, name, link } of clients" class="btn" :class="[link ? 'btn-success' : 'btn-outline-secondary disabled']" :href="link || undefined" target="_blank" @click="shouldOpen($event, link)">
+                    <i v-if="icon" :class="icon"></i>
+                    <span class="platform-text">{{ platform }}</span>
+                    <span class="opacity-75">({{ name }})</span>
+                </a>
             </div>
-            <i>* {{ $t('client_card.generic_moonlight_clients_desc') }}</i>
+            <small class="text-body-secondary">* {{ $t('client_card.generic_moonlight_clients_desc') }}</small>
         </div>
     </div>
 </template>

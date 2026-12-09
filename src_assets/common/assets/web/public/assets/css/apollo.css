@@ -1,16 +1,250 @@
 /* Hide pages while localization is loading */
 [v-cloak] {
-    display: none;
+  display: none;
 }
 
+/* ==========================================================================
+   Sunshine + VDA — Refined Bootstrap 5 Theme (Light & Dark)
+   ========================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+  --svda-bg: #f5f7fa;
+  --svda-surface: #ffffff;
+  --svda-surface-subtle: #f8fafc;
+  --svda-border: rgba(15, 23, 42, 0.09);
+  --svda-border-strong: rgba(15, 23, 42, 0.16);
+  --svda-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 16px rgba(15, 23, 42, 0.04);
+  --svda-accent: #ffc400;
+  --svda-accent-hover: #eab308;
+  --svda-accent-ink: #18181b;
+  --bs-body-bg: var(--svda-bg);
+  --bs-body-color: #0f172a;
+  --bs-border-color: var(--svda-border);
+  --bs-card-bg: var(--svda-surface);
+  --bs-card-border-color: var(--svda-border);
+}
+
+[data-bs-theme="dark"] {
+  --svda-bg: #0f1115;
+  --svda-surface: #171a21;
+  --svda-surface-subtle: #1e222b;
+  --svda-border: rgba(255, 255, 255, 0.09);
+  --svda-border-strong: rgba(255, 255, 255, 0.16);
+  --svda-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --svda-accent: #ffc400;
+  --svda-accent-hover: #ffd13b;
+  --svda-accent-ink: #18181b;
+  --bs-body-bg: var(--svda-bg);
+  --bs-body-color: #e2e8f0;
+  --bs-border-color: var(--svda-border);
+  --bs-card-bg: var(--svda-surface);
+  --bs-card-border-color: var(--svda-border);
+  --bs-tertiary-bg: var(--svda-surface-subtle);
+}
+
+html,
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--svda-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5 {
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+}
+
+/* Main container breathing room */
+#content,
+.container {
+  max-width: 1140px;
+}
+
+/* Elevated Cards */
+.card {
+  background-color: var(--svda-surface);
+  border: 1px solid var(--svda-border);
+  border-radius: 12px;
+  box-shadow: var(--svda-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-header {
+  background-color: var(--svda-surface-subtle);
+  border-bottom: 1px solid var(--svda-border);
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
+}
+
+/* Config & App tabbed containers */
+.config-page {
+  padding: 1.5rem !important;
+  background-color: var(--svda-surface);
+  border: 1px solid var(--svda-border) !important;
+  border-top: none !important;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+  box-shadow: var(--svda-shadow);
+}
+
+.nav-tabs {
+  border-bottom: 1px solid var(--svda-border);
+  gap: 0.25rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.nav-tabs .nav-link {
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 0.65rem 1rem;
+  color: var(--bs-secondary-color);
+  border-color: transparent;
+}
+
+.nav-tabs .nav-link:hover {
+  color: var(--bs-body-color);
+  background-color: var(--svda-surface-subtle);
+  border-color: var(--svda-border) var(--svda-border) transparent;
+}
+
+.nav-tabs .nav-link.active {
+  background-color: var(--svda-surface);
+  color: var(--bs-body-color);
+  border-color: var(--svda-border) var(--svda-border) var(--svda-surface);
+  font-weight: 600;
+}
+
+/* Pills (PIN / OTP tabs) */
+.nav-pills {
+  background-color: var(--svda-surface);
+  border: 1px solid var(--svda-border);
+  padding: 0.35rem;
+  border-radius: 12px;
+  gap: 0.25rem;
+}
+
+.nav-pills .nav-link {
+  border-radius: 8px;
+  font-weight: 500;
+  padding: 0.5rem 1.15rem;
+  color: var(--bs-secondary-color);
+}
+
+.nav-pills .nav-link.active {
+  background-color: var(--svda-accent);
+  color: var(--svda-accent-ink);
+  font-weight: 600;
+}
+
+/* Buttons & Touch Targets */
+.btn {
+  border-radius: 8px;
+  font-weight: 500;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-primary {
+  background-color: var(--svda-accent);
+  border-color: var(--svda-accent);
+  color: var(--svda-accent-ink);
+  font-weight: 600;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+  background-color: var(--svda-accent-hover);
+  border-color: var(--svda-accent-hover);
+  color: var(--svda-accent-ink);
+}
+
+.btn-primary:active {
+  background-color: var(--svda-accent-hover) !important;
+  border-color: var(--svda-accent-hover) !important;
+  color: var(--svda-accent-ink) !important;
+}
+
+/* Forms & Controls */
+.form-control,
+.form-select {
+  border-radius: 8px;
+  border-color: var(--svda-border-strong);
+  min-height: 40px;
+}
+
+.form-control:focus,
+.form-select:focus,
+.btn:focus-visible {
+  border-color: var(--svda-accent);
+  box-shadow: 0 0 0 0.2rem rgba(255, 196, 0, 0.28);
+}
+
+.form-check-input:checked {
+  background-color: var(--svda-accent);
+  border-color: var(--svda-accent);
+}
+
+/* Alerts */
+.alert {
+  border-radius: 10px;
+  border-width: 1px;
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--svda-border);
+}
+
+/* Code / Logs */
+pre,
+.monospace,
+.troubleshooting-logs {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Utility classes preserved for compatibility */
 [data-bs-theme=dark] .element {
-    color: var(--bs-primary-text-emphasis);
-    background-color: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
 }
 
 @media (prefers-color-scheme: dark) {
-    .element {
-        color: var(--bs-primary-text-emphasis);
-        background-color: var(--bs-primary-bg-subtle);
-    }
+  .element {
+    color: var(--bs-primary-text-emphasis);
+    background-color: var(--bs-primary-bg-subtle);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .config-page {
+    padding: 1rem !important;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
