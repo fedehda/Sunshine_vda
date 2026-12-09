@@ -24,9 +24,18 @@
     <!-- Version -->
     <div class="card p-2 my-4">
       <div class="card-body" v-if="version">
-        <h2>Version {{version.version}}</h2>
-        <br>
-        <div v-if="loading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h4 mb-0">Version {{version.version}}</h2>
+          <button class="btn btn-outline-secondary btn-sm" :disabled="loading || updating" @click="checkUpdates">
+            <i class="fas fa-fw fa-rotate" :class="{ 'fa-spin': loading }"></i>
+            {{ loading ? $t('index.loading_latest') : 'Check for Updates' }}
+          </button>
+        </div>
+        <div v-if="updateStatus" class="alert" :class="updateError ? 'alert-danger' : 'alert-info'">
+          <i class="fas fa-fw" :class="updateError ? 'fa-circle-exclamation' : 'fa-spinner fa-spin'"></i>
+          {{ updateStatus }}
+        </div>
+        <div v-if="loading && !githubVersion">
           {{ $t('index.loading_latest') }}
         </div>
         <div class="alert alert-success" v-if="buildVersionIsDirty">
@@ -42,25 +51,35 @@
         </div>
         <div v-if="notifyPreReleases && preReleaseBuildAvailable">
           <div class="alert alert-warning">
-            <div class="d-flex justify-content-between">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div class="my-2">
-                <p>{{ $t('index.new_pre_release') }}</p>
+                <p class="mb-0">{{ $t('index.new_pre_release') }}</p>
               </div>
-              <a class="btn btn-success m-1" :href="preReleaseVersion.release.html_url" target="_blank">{{ $t('index.download') }}</a>
+              <div class="d-flex flex-wrap gap-2">
+                <button v-if="getExeAsset(preReleaseVersion.release)" class="btn btn-primary" :disabled="updating" @click="installUpdate(preReleaseVersion.release)">
+                  <i class="fas fa-fw fa-download"></i> Install Update
+                </button>
+                <a class="btn btn-outline-secondary" :href="preReleaseVersion.release.html_url" target="_blank">{{ $t('index.download') }}</a>
+              </div>
             </div>
-            <pre><b>{{preReleaseVersion.release.name}}</b></pre>
+            <pre class="mt-2"><b>{{preReleaseVersion.release.name}}</b></pre>
             <pre>{{preReleaseVersion.release.body}}</pre>
           </div>
         </div>
         <div v-if="stableBuildAvailable">
           <div class="alert alert-warning">
-            <div class="d-flex justify-content-between">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div class="my-2">
-                <p>{{ $t('index.new_stable') }}</p>
+                <p class="mb-0">{{ $t('index.new_stable') }}</p>
               </div>
-              <a class="btn btn-success m-1" :href="githubVersion.release.html_url" target="_blank">{{ $t('index.download') }}</a>
+              <div class="d-flex flex-wrap gap-2">
+                <button v-if="getExeAsset(githubVersion.release)" class="btn btn-primary" :disabled="updating" @click="installUpdate(githubVersion.release)">
+                  <i class="fas fa-fw fa-download"></i> Install Update
+                </button>
+                <a class="btn btn-outline-secondary" :href="githubVersion.release.html_url" target="_blank">{{ $t('index.download') }}</a>
+              </div>
             </div>
-            <h3>{{githubVersion.release.name}}</h3>
+            <h3 class="h5 mt-2">{{githubVersion.release.name}}</h3>
             <pre>{{githubVersion.release.body}}</pre>
           </div>
         </div>
@@ -96,30 +115,79 @@
         notifyPreReleases: false,
         preReleaseVersion: null,
         loading: true,
+        updating: false,
+        updateStatus: '',
+        updateError: false,
         logs: null,
       }
     },
     async created() {
-      try {
-        let config = await fetch("./api/config").then((r) => r.json());
-        this.notifyPreReleases = config.notify_pre_releases;
-        this.version = new ApolloVersion(null, config.version);
-        console.log("Version: ", this.version.version)
-        this.githubVersion = new ApolloVersion(await fetch("https://api.github.com/repos/fedehda/Sunshine_vda/releases/latest").then((r) => r.json()), null);
-        console.log("GitHub Version: ", this.githubVersion.version)
-        if (this.githubVersion) {
-          this.preReleaseVersion = new ApolloVersion((await fetch("https://api.github.com/repos/fedehda/Sunshine_vda/releases").then((r) => r.json())).find(release => release.prerelease), null);
-          console.log("Pre-Release Version: ", this.preReleaseVersion.version)
-        }
-      } catch (e) {
-        console.error(e);
-      }
+      await this.checkUpdates();
       try {
         this.logs = (await fetch("./api/logs").then(r => r.text()))
       } catch (e) {
         console.error(e);
       }
-      this.loading = false;
+    },
+    methods: {
+      async checkUpdates() {
+        this.loading = true;
+        try {
+          let config = await fetch("./api/config").then((r) => r.json());
+          this.notifyPreReleases = config.notify_pre_releases;
+          this.version = new ApolloVersion(null, config.version);
+          this.githubVersion = new ApolloVersion(await fetch("https://api.github.com/repos/fedehda/Sunshine_vda/releases/latest").then((r) => r.json()), null);
+          if (this.githubVersion) {
+            const releases = await fetch("https://api.github.com/repos/fedehda/Sunshine_vda/releases").then((r) => r.json());
+            const pre = releases.find(release => release.prerelease);
+            this.preReleaseVersion = pre ? new ApolloVersion(pre, null) : null;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        this.loading = false;
+      },
+      getExeAsset(release) {
+        if (!release || !Array.isArray(release.assets)) return null;
+        return release.assets.find(a => a.name && a.name.toLowerCase().endsWith('.exe')) || null;
+      },
+      async installUpdate(release) {
+        const asset = this.getExeAsset(release);
+        if (!asset) return;
+        this.updating = true;
+        this.updateError = false;
+        this.updateStatus = `Downloading and installing ${release.tag_name}... Sunshine + VDA will restart automatically.`;
+        try {
+          const res = await fetch("./api/update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: asset.browser_download_url, version: release.tag_name })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.status) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+          const targetTag = release.tag_name.replace(/^v/, '');
+          const poll = setInterval(async () => {
+            try {
+              const cfg = await fetch("./api/config").then(r => r.json());
+              if (cfg && cfg.version && cfg.version !== this.version.version) {
+                clearInterval(poll);
+                location.reload();
+              } else if (cfg && cfg.version && cfg.version.includes(targetTag)) {
+                clearInterval(poll);
+                location.reload();
+              }
+            } catch (_) {
+              // Service is restarting; keep polling
+            }
+          }, 3000);
+        } catch (e) {
+          this.updating = false;
+          this.updateError = true;
+          this.updateStatus = `Update failed: ${e.message}`;
+        }
+      }
     },
     computed: {
       installedVersionNotStable() {

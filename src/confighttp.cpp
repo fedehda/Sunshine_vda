@@ -7,6 +7,7 @@
 #define BOOST_BIND_GLOBAL_PLACEHOLDERS
 
 // standard includes
+#include <cctype>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -43,6 +44,7 @@
 #include "uuid.h"
 
 #ifdef _WIN32
+  #include "platform/windows/misc.h"
   #include "platform/windows/utils.h"
 #endif
 
@@ -1435,6 +1437,104 @@ namespace confighttp {
   }
 
   /**
+   * @brief Download and install an update from GitHub Releases.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void installUpdate(resp_https_t response, req_https_t request) {
+    if (!validateContentType(response, request, "application/json") || !authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+#ifdef _WIN32
+    try {
+      std::stringstream ss;
+      ss << request->content.rdbuf();
+      nlohmann::json input_tree = nlohmann::json::parse(ss.str());
+      std::string url = input_tree.value("url", "");
+
+      constexpr std::string_view allowed_prefix = "https://github.com/fedehda/Sunshine_vda/releases/download/";
+      if (!url.starts_with(allowed_prefix) || !url.ends_with(".exe")) {
+        bad_request(response, request, "Invalid update asset URL");
+        return;
+      }
+      for (unsigned char c : url) {
+        if (!(std::isalnum(c) || c == ':' || c == '/' || c == '.' || c == '-' || c == '_')) {
+          bad_request(response, request, "Invalid characters in update URL");
+          return;
+        }
+      }
+
+      auto temp_dir = fs::temp_directory_path();
+      auto script_path = temp_dir / "sunshine_vda_update.ps1";
+      auto installer_path = temp_dir / "SunshineVDA-Update.exe";
+      auto log_path = platf::appdata() / "update.log";
+
+      {
+        std::ofstream script_file(script_path, std::ios::out | std::ios::trunc);
+        if (!script_file.is_open()) {
+          bad_request(response, request, "Failed to create updater script");
+          return;
+        }
+        script_file
+          << "$ErrorActionPreference = 'Stop'\n"
+          << "$logFile = '" << log_path.string() << "'\n"
+          << "function Write-Log($msg) { Add-Content -Path $logFile -Value (\"[\" + (Get-Date -Format 's') + \"] \" + $msg) -ErrorAction SilentlyContinue }\n"
+          << "try {\n"
+          << "  Write-Log 'Starting Sunshine + VDA update from " << url << "'\n"
+          << "  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n"
+          << "  $installer = '" << installer_path.string() << "'\n"
+          << "  Invoke-WebRequest -Uri '" << url << "' -OutFile $installer -UseBasicParsing\n"
+          << "  if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 1048576) {\n"
+          << "    throw 'Downloaded installer is missing or too small'\n"
+          << "  }\n"
+          << "  Write-Log 'Installer downloaded, stopping service...'\n"
+          << "  Stop-Service -Name 'SunshineVDAService' -Force -ErrorAction SilentlyContinue\n"
+          << "  Start-Sleep -Seconds 2\n"
+          << "  Get-Process -Name 'sunshine','sunshinesvc' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\n"
+          << "  Start-Sleep -Seconds 1\n"
+          << "  Write-Log 'Running silent installer...'\n"
+          << "  $proc = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru\n"
+          << "  Write-Log (\"Installer exited with code \" + $proc.ExitCode)\n"
+          << "  Start-Sleep -Seconds 2\n"
+          << "  if ((Get-Service -Name 'SunshineVDAService' -ErrorAction SilentlyContinue).Status -ne 'Running') {\n"
+          << "    Start-Service -Name 'SunshineVDAService' -ErrorAction SilentlyContinue\n"
+          << "  }\n"
+          << "  Remove-Item -Path $installer -Force -ErrorAction SilentlyContinue\n"
+          << "  Write-Log 'Update finished.'\n"
+          << "} catch {\n"
+          << "  Write-Log (\"Update failed: \" + $_.Exception.Message)\n"
+          << "  Start-Service -Name 'SunshineVDAService' -ErrorAction SilentlyContinue\n"
+          << "}\n";
+      }
+
+      std::wstring cmd = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script_path.wstring() + L"\"";
+      STARTUPINFOW si {};
+      si.cb = sizeof(si);
+      PROCESS_INFORMATION pi {};
+      if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        bad_request(response, request, "Failed to launch updater process");
+        return;
+      }
+      CloseHandle(pi.hThread);
+      CloseHandle(pi.hProcess);
+
+      nlohmann::json output_tree;
+      output_tree["status"] = true;
+      output_tree["message"] = "Update started";
+      send_response(response, output_tree);
+    } catch (std::exception &e) {
+      BOOST_LOG(warning) << "Update error: "sv << e.what();
+      bad_request(response, request, e.what());
+    }
+#else
+    bad_request(response, request, "Self-update is only supported on Windows");
+#endif
+  }
+
+  /**
    * @brief Launch an application.
    * @param response The HTTP response object.
    * @param request The HTTP request object.
@@ -1608,6 +1708,7 @@ namespace confighttp {
     server.resource["^/api/configLocale$"]["GET"] = getLocale;
     server.resource["^/api/restart$"]["POST"] = restart;
     server.resource["^/api/quit$"]["POST"] = quit;
+    server.resource["^/api/update$"]["POST"] = installUpdate;
     server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
     server.resource["^/api/password$"]["POST"] = savePassword;
     server.resource["^/api/clients/unpair-all$"]["POST"] = unpairAll;
